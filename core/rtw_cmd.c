@@ -1369,15 +1369,6 @@ u8 rtw_joinbss_cmd(_adapter  *padapter, struct wlan_network *pnetwork)
 		res = _FAIL;
 		goto exit;
 	}
-#if 0
-	/*  for IEs is pointer */
-	t_len = sizeof(ULONG) + sizeof(NDIS_802_11_MAC_ADDRESS) + 2 +
-		sizeof(NDIS_802_11_SSID) + sizeof(ULONG) +
-		sizeof(NDIS_802_11_RSSI) + sizeof(NDIS_802_11_NETWORK_TYPE) +
-		sizeof(NDIS_802_11_CONFIGURATION) +
-		sizeof(NDIS_802_11_NETWORK_INFRASTRUCTURE) +
-		sizeof(NDIS_802_11_RATES_EX) + sizeof(WLAN_PHY_INFO) + sizeof(ULONG) + MAX_IE_SZ;
-#endif
 	/* for IEs is fix buf size */
 	t_len = sizeof(WLAN_BSSID_EX);
 
@@ -1507,14 +1498,6 @@ u8 rtw_joinbss_cmd(_adapter  *padapter, struct wlan_network *pnetwork)
 	rtw_ft_validate_akm_type(padapter, pnetwork);
 #endif
 
-#if 0
-	psecuritypriv->supplicant_ie[0] = (u8)psecnetwork->IELength;
-
-	if (psecnetwork->IELength < (256 - 1))
-		memcpy(&psecuritypriv->supplicant_ie[1], &psecnetwork->IEs[0], psecnetwork->IELength);
-	else
-		memcpy(&psecuritypriv->supplicant_ie[1], &psecnetwork->IEs[0], (256 - 1));
-#endif
 
 	pcmd->cmdsz = sizeof(WLAN_BSSID_EX);
 
@@ -2887,15 +2870,9 @@ u8 _lps_chk_by_tp(_adapter *adapter, u8 from_timer)
 	psta->sta_stats.acc_tx_bytes = psta->sta_stats.tx_bytes;
 	psta->sta_stats.acc_rx_bytes = psta->sta_stats.rx_bytes;
 
-#if 1
 	tx_tp_mbits = psta->sta_stats.tx_tp_kbits >> 10;
 	rx_tp_mbits = psta->sta_stats.rx_tp_kbits >> 10;
 	bi_tp_mbits = tx_tp_mbits + rx_tp_mbits;
-#else
-	tx_tp_mbits = psta->sta_stats.smooth_tx_tp_kbits >> 10;
-	rx_tp_mbits = psta->sta_stats.smooth_rx_tp_kbits >> 10;
-	bi_tp_mbits = tx_tp_mbits + rx_tp_mbits;
-#endif
 
 	if ((bi_tp_mbits >= pwrpriv->lps_bi_tp_th) ||
 		(tx_tp_mbits >= pwrpriv->lps_tx_tp_th) ||
@@ -5756,10 +5733,6 @@ void rtw_create_ibss_post_hdl(_adapter *padapter, int status)
 		/* copy pdev_network information to pmlmepriv->cur_network */
 		memcpy(&mlme_cur_network->network, pdev_network, (get_WLAN_BSSID_EX_sz(pdev_network)));
 
-#if 0
-		/* reset DSConfig */
-		mlme_cur_network->network.Configuration.DSConfig = (u32)rtw_ch2freq(pdev_network->Configuration.DSConfig);
-#endif
 
 		_clr_fwstate_(pmlmepriv, _FW_UNDER_LINKING);
 		_exit_critical_bh(&(pmlmepriv->scanned_queue.lock), &irqL);

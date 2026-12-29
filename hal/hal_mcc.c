@@ -94,7 +94,7 @@ static void rtw_hal_mcc_build_p2p_noa_attr(PADAPTER padapter, u8 *ie, u32 *ie_le
 	p2p_noa_attr_len = p2p_noa_attr_len + 4;
 
 	/* attrute ID(1 byte) */
-	p2p_noa_attr_ie[p2p_noa_attr_len] = P2P_ATTR_NOA;
+	p2p_noa_attr_ie[p2p_noa_attr_len] = IEEE80211_P2P_ATTR_ABSENCE_NOTICE;
 	p2p_noa_attr_len = p2p_noa_attr_len + 1;
 	
 	/* attrute length(2 bytes) length = noa_desc_num*13 + 2 */
@@ -903,16 +903,6 @@ static u8 rtw_hal_mcc_update_timing_parameters(PADAPTER padapter, u8 force_updat
 			pmccadapriv = &iface->mcc_adapterpriv;
 			if (pmccadapriv->role == MCC_ROLE_MAX)
 				continue;
-#if 0
-			if (pmccadapriv->order == 0) {
-				pmccadapriv->mcc_duration = mcc_duration;
-			} else if (pmccadapriv->order == 1) {
-				pmccadapriv->mcc_duration = mcc_interval - mcc_duration;
-			} else {
-				RTW_INFO("[MCC] not support >= 3 interface\n");
-				rtw_warn_on(1);
-			}
-#endif
 			RTW_INFO("********************\n");
 			RTW_INFO(FUNC_ADPT_FMT": order:%d, role:%d\n",
 				FUNC_ADPT_ARG(iface), pmccadapriv->order, pmccadapriv->role);

@@ -553,10 +553,6 @@ u32 usb_write_port(struct intf_hdl *pintfhdl, u32 addr, u32 cnt, u8 *wmem)
 #endif
 #endif
 
-#if 0
-	if (bwritezero)
-		purb->transfer_flags |= URB_ZERO_PACKET;
-#endif
 
 	status = usb_submit_urb(purb, GFP_ATOMIC);
 	if (!status) {
@@ -644,10 +640,10 @@ static void usb_init_recvbuf(_adapter *padapter, struct recv_buf *precvbuf)
 int recvbuf2recvframe(PADAPTER padapter, void *ptr);
 
 #ifdef CONFIG_USE_USB_BUFFER_ALLOC_RX
-void usb_recv_tasklet(void *priv)
+void usb_recv_tasklet(unsigned long data)
 {
 	struct recv_buf *precvbuf = NULL;
-	_adapter	*padapter = (_adapter *)priv;
+	_adapter	*padapter = (_adapter *)data;
 	struct recv_priv	*precvpriv = &padapter->recvpriv;
 
 	while (NULL != (precvbuf = rtw_dequeue_recvbuf(&precvpriv->recv_buf_pending_queue))) {
@@ -782,10 +778,10 @@ u32 usb_read_port(struct intf_hdl *pintfhdl, u32 addr, u32 cnt, u8 *rmem)
 }
 #else	/* CONFIG_USE_USB_BUFFER_ALLOC_RX */
 
-void usb_recv_tasklet(void *priv)
+void usb_recv_tasklet(unsigned long data)
 {
 	_pkt			*pskb;
-	_adapter		*padapter = (_adapter *)priv;
+	_adapter		*padapter = (_adapter *)data;
 	struct recv_priv	*precvpriv = &padapter->recvpriv;
 	struct recv_buf	*precvbuf = NULL;
 

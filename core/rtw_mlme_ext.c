@@ -122,10 +122,6 @@ static void init_channel_list(_adapter *padapter, RT_CHANNEL_INFO *channel_set
 	struct p2p_oper_class_map op_class[] = {
 		{ IEEE80211G,  81,   1,  13,  1, BW20 },
 		{ IEEE80211G,  82,  14,  14,  1, BW20 },
-#if 0 /* Do not enable HT40 on 2 GHz */
-		{ IEEE80211G,  83,   1,   9,  1, BW40PLUS },
-		{ IEEE80211G,  84,   5,  13,  1, BW40MINUS },
-#endif
 		{ IEEE80211A, 115,  36,  48,  4, BW20 },
 		{ IEEE80211A, 116,  36,  44,  8, BW40PLUS },
 		{ IEEE80211A, 117,  40,  48,  8, BW40MINUS },
@@ -1259,17 +1255,6 @@ void mgt_dispatcher(_adapter *padapter, union recv_frame *precv_frame)
 	struct recv_priv  *precvpriv = &padapter->recvpriv;
 
 
-#if 0
-	{
-		u8 *pbuf;
-		pbuf = GetAddr1Ptr(pframe);
-		RTW_INFO("A1-%x:%x:%x:%x:%x:%x\n", *pbuf, *(pbuf + 1), *(pbuf + 2), *(pbuf + 3), *(pbuf + 4), *(pbuf + 5));
-		pbuf = get_addr2_ptr(pframe);
-		RTW_INFO("A2-%x:%x:%x:%x:%x:%x\n", *pbuf, *(pbuf + 1), *(pbuf + 2), *(pbuf + 3), *(pbuf + 4), *(pbuf + 5));
-		pbuf = GetAddr3Ptr(pframe);
-		RTW_INFO("A3-%x:%x:%x:%x:%x:%x\n", *pbuf, *(pbuf + 1), *(pbuf + 2), *(pbuf + 3), *(pbuf + 4), *(pbuf + 5));
-	}
-#endif
 
 	if (GetFrameType(pframe) != IEEE80211_FTYPE_MGMT) {
 		return;
@@ -1317,7 +1302,6 @@ void mgt_dispatcher(_adapter *padapter, union recv_frame *precv_frame)
 	}
 	ptable += index;
 
-#if 1
 	if (psta != NULL) {
 		if (GetRetry(pframe)) {
 			if (precv_frame->u.hdr.attrib.seq_num == psta->RxMgmtFrameSeqNum) {
@@ -1329,12 +1313,6 @@ void mgt_dispatcher(_adapter *padapter, union recv_frame *precv_frame)
 		}
 		psta->RxMgmtFrameSeqNum = precv_frame->u.hdr.attrib.seq_num;
 	}
-#else
-
-	if (GetRetry(pframe)) {
-		/* return; */
-	}
-#endif
 
 #ifdef CONFIG_AP_MODE
 	switch (get_frame_sub_type(pframe)) {
@@ -1754,15 +1732,6 @@ unsigned int OnProbeRsp(_adapter *padapter, union recv_frame *precv_frame)
 		return _SUCCESS;
 	}
 
-#if 0 /* move to validate_recv_mgnt_frame */
-	if (_rtw_memcmp(GetAddr3Ptr(pframe), get_my_bssid(&pmlmeinfo->network), ETH_ALEN)) {
-		if (pmlmeinfo->state & WIFI_FW_ASSOC_SUCCESS) {
-			psta = rtw_get_stainfo(pstapriv, get_addr2_ptr(pframe));
-			if (psta != NULL)
-				psta->sta_stats.rx_mgnt_pkts++;
-		}
-	}
-#endif
 
 	return _SUCCESS;
 
@@ -1974,9 +1943,6 @@ unsigned int OnBeacon(_adapter *padapter, union recv_frame *precv_frame)
 				if (pmlmeext->tsf_update_required && pmlmeext->en_hw_update_tsf)
 					rtw_enable_hw_update_tsf_cmd(padapter);
 
-#if 0 /* move to validate_recv_mgnt_frame */
-				psta->sta_stats.rx_mgnt_pkts++;
-#endif
 			}
 
 		} else if ((pmlmeinfo->state & 0x03) == WIFI_FW_ADHOC_STATE) {
@@ -2486,12 +2452,6 @@ unsigned int OnAssocReq(_adapter *padapter, union recv_frame *precv_frame)
 		pstat->state |= WIFI_FW_ASSOC_STATE;
 	}
 
-#if 0/* todo:tkip_countermeasures */
-	if (hapd->tkip_countermeasures) {
-		resp = WLAN_REASON_MICHAEL_MIC_FAILURE;
-		goto fail;
-	}
-#endif
 
 	if (rtw_ap_linking_test_force_asoc_fail()) {
 		status = rtw_ap_linking_test_force_asoc_fail();
@@ -2513,19 +2473,6 @@ unsigned int OnAssocReq(_adapter *padapter, union recv_frame *precv_frame)
 	rtw_ap_parse_sta_capability(padapter, pstat, pframe + WLAN_HDR_A3_LEN);
 
 	listen_interval = RTW_GET_LE16(pframe + WLAN_HDR_A3_LEN + 2);
-#if 0/* todo: */
-	/* check listen_interval */
-	if (listen_interval > hapd->conf->max_listen_interval) {
-		hostapd_logger(hapd, mgmt->sa, HOSTAPD_MODULE_IEEE80211,
-			       HOSTAPD_LEVEL_DEBUG,
-			       "Too large Listen Interval (%d)",
-			       listen_interval);
-		resp = WLAN_STATUS_ASSOC_DENIED_LISTEN_INT_TOO_LARGE;
-		goto fail;
-	}
-
-	pstat->listen_interval = listen_interval;
-#endif
 
 	/* now we should check all the fields... */
 	/* checking SSID */
@@ -3601,11 +3548,6 @@ unsigned int OnAction_back(_adapter *padapter, union recv_frame *precv_frame)
 	if (!_rtw_memcmp(adapter_mac_addr(padapter), GetAddr1Ptr(pframe), ETH_ALEN))
 		return _SUCCESS;
 
-#if 0
-	/* check A1 matches or not */
-	if (!_rtw_memcmp(adapter_mac_addr(padapter), ieee80211_get_DA((struct ieee80211_hdr *)pframe), ETH_ALEN))
-		return _SUCCESS;
-#endif
 
 	if ((pmlmeinfo->state & 0x03) != WIFI_FW_AP_STATE)
 		if (!(pmlmeinfo->state & WIFI_FW_ASSOC_SUCCESS))
@@ -3858,7 +3800,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	P2P Capability */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CAPABILITY;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CAPABILITY;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -3877,7 +3819,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Group Owner Intent */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_GO_INTENT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_INTENT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -3889,7 +3831,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Configuration Timeout */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CONF_TIMEOUT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_CONFIG_TIMEOUT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -3902,7 +3844,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Listen Channel */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_LISTEN_CH;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_LISTEN_CHANNEL;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -3926,7 +3868,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Extended Listen Timing ATTR */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_EX_LISTEN_TIMING;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_EXT_LISTEN_TIMING;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0004);
@@ -3944,7 +3886,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Intended P2P Interface Address */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_INTENDED_IF_ADDR;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_INTENDED_IFACE_ADDR;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN);
@@ -3957,7 +3899,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Channel List */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CH_LIST;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CHANNEL_LIST;
 
 	/* Length: */
 	/* Country String(3) */
@@ -4029,7 +3971,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Device Info */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_DEVICE_INFO;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_DEVICE_INFO;
 
 	/*	Length: */
 	/*	21->P2P Device Address (6bytes) + Config Methods (2bytes) + Primary Device Type (8bytes)  */
@@ -4081,7 +4023,7 @@ void issue_p2p_GO_request(_adapter *padapter, u8 *raddr)
 
 	/*	Operating Channel */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -4277,7 +4219,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	P2P Status */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_STATUS;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_STATUS;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -4288,7 +4230,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	P2P Capability */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CAPABILITY;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CAPABILITY;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -4315,7 +4257,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Group Owner Intent */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_GO_INTENT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_INTENT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -4333,7 +4275,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Configuration Timeout */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CONF_TIMEOUT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_CONFIG_TIMEOUT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -4345,7 +4287,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Operating Channel */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -4377,7 +4319,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Intended P2P Interface Address	 */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_INTENDED_IF_ADDR;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_INTENDED_IFACE_ADDR;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN);
@@ -4389,7 +4331,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Channel List */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CH_LIST;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CHANNEL_LIST;
 
 	/* Country String(3) */
 	/* + ( Operating Class (1) + Number of Channels(1) ) * Operation Classes (?) */
@@ -4460,7 +4402,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 
 	/*	Device Info */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_DEVICE_INFO;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_DEVICE_INFO;
 
 	/*	Length: */
 	/*	21->P2P Device Address (6bytes) + Config Methods (2bytes) + Primary Device Type (8bytes)  */
@@ -4512,7 +4454,7 @@ static void issue_p2p_GO_response(_adapter *padapter, u8 *raddr, u8 *frame_body,
 	if (rtw_p2p_chk_role(pwdinfo, P2P_ROLE_GO)) {
 		/*	Group ID Attribute */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_GROUP_ID;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GROUP_ID;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN + pwdinfo->nego_ssidlen);
@@ -4622,7 +4564,7 @@ static void issue_p2p_GO_confirm(_adapter *padapter, u8 *raddr, u8 result)
 
 	/*	P2P Status */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_STATUS;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_STATUS;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -4633,7 +4575,7 @@ static void issue_p2p_GO_confirm(_adapter *padapter, u8 *raddr, u8 result)
 
 	/*	P2P Capability */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CAPABILITY;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CAPABILITY;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -4652,7 +4594,7 @@ static void issue_p2p_GO_confirm(_adapter *padapter, u8 *raddr, u8 result)
 
 	/*	Operating Channel */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -4700,7 +4642,7 @@ static void issue_p2p_GO_confirm(_adapter *padapter, u8 *raddr, u8 result)
 
 	/*	Channel List */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CH_LIST;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CHANNEL_LIST;
 
 	*(u16 *)(p2pie + p2pielen) = 6;
 	p2pielen += 2;
@@ -4747,7 +4689,7 @@ static void issue_p2p_GO_confirm(_adapter *padapter, u8 *raddr, u8 result)
 	if (rtw_p2p_chk_role(pwdinfo, P2P_ROLE_GO)) {
 		/*	Group ID Attribute */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_GROUP_ID;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GROUP_ID;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN + pwdinfo->nego_ssidlen);
@@ -4858,7 +4800,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	Configuration Timeout */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CONF_TIMEOUT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_CONFIG_TIMEOUT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -4870,7 +4812,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	Invitation Flags */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_INVITATION_FLAGS;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_INVITE_FLAGS;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -4882,7 +4824,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	Operating Channel */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -4911,7 +4853,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 	if (_rtw_memcmp(adapter_mac_addr(padapter), pwdinfo->invitereq_info.go_bssid, ETH_ALEN)) {
 		/*	P2P Group BSSID */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_GROUP_BSSID;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GROUP_BSSID;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN);
@@ -4925,7 +4867,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	Channel List */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CH_LIST;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CHANNEL_LIST;
 
 
 	/*	Length: */
@@ -4996,7 +4938,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	P2P Group ID */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_GROUP_ID;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GROUP_ID;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(6 + pwdinfo->invitereq_info.ssidlen);
@@ -5014,7 +4956,7 @@ void issue_p2p_invitation_request(_adapter *padapter, u8 *raddr)
 
 	/*	Device Info */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_DEVICE_INFO;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_DEVICE_INFO;
 
 	/*	Length: */
 	/*	21->P2P Device Address (6bytes) + Config Methods (2bytes) + Primary Device Type (8bytes)  */
@@ -5153,7 +5095,7 @@ void issue_p2p_invitation_response(_adapter *padapter, u8 *raddr, u8 dialogToken
 
 	/*	P2P Status */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_STATUS;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_STATUS;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0001);
@@ -5170,7 +5112,7 @@ void issue_p2p_invitation_response(_adapter *padapter, u8 *raddr, u8 dialogToken
 
 	/*	Configuration Timeout */
 	/*	Type: */
-	p2pie[p2pielen++] = P2P_ATTR_CONF_TIMEOUT;
+	p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GO_CONFIG_TIMEOUT;
 
 	/*	Length: */
 	*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -5189,7 +5131,7 @@ void issue_p2p_invitation_response(_adapter *padapter, u8 *raddr, u8 dialogToken
 
 			/*	Operating Channel */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -5213,7 +5155,7 @@ void issue_p2p_invitation_response(_adapter *padapter, u8 *raddr, u8 dialogToken
 
 			/*	P2P Group BSSID */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_GROUP_BSSID;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_GROUP_BSSID;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(ETH_ALEN);
@@ -5228,7 +5170,7 @@ void issue_p2p_invitation_response(_adapter *padapter, u8 *raddr, u8 dialogToken
 
 		/*	Channel List */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_CH_LIST;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CHANNEL_LIST;
 
 		/*	Length: */
 		/* Country String(3) */
@@ -5987,7 +5929,7 @@ static int _issue_probereq_p2p(_adapter *padapter, u8 *da, int wait_ack)
 
 		/*	P2P Capability */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_CAPABILITY;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CAPABILITY;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -6005,7 +5947,7 @@ static int _issue_probereq_p2p(_adapter *padapter, u8 *da, int wait_ack)
 
 		/*	Listen Channel */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_LISTEN_CH;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_LISTEN_CHANNEL;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -6029,7 +5971,7 @@ static int _issue_probereq_p2p(_adapter *padapter, u8 *da, int wait_ack)
 
 		/*	Extended Listen Timing */
 		/*	Type: */
-		p2pie[p2pielen++] = P2P_ATTR_EX_LISTEN_TIMING;
+		p2pie[p2pielen++] = IEEE80211_P2P_ATTR_EXT_LISTEN_TIMING;
 
 		/*	Length: */
 		*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0004);
@@ -6047,7 +5989,7 @@ static int _issue_probereq_p2p(_adapter *padapter, u8 *da, int wait_ack)
 		if (rtw_p2p_chk_role(pwdinfo, P2P_ROLE_GO)) {
 			/*	Operating Channel (if this WiFi is working as the group owner now) */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_OPERATING_CH;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_OPER_CHANNEL;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0005);
@@ -6334,10 +6276,10 @@ static unsigned int on_action_public_p2p(union recv_frame *precv_frame)
 
 				merged_p2p_ielen = rtw_p2p_merge_ies(frame_body + _PUBLIC_ACTION_IE_OFFSET_, len - _PUBLIC_ACTION_IE_OFFSET_, merged_p2pie);
 
-				rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, P2P_ATTR_INVITATION_FLAGS, &invitation_flag, &attr_contentlen);
+				rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, IEEE80211_P2P_ATTR_INVITE_FLAGS, &invitation_flag, &attr_contentlen);
 				if (attr_contentlen) {
 
-					rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, P2P_ATTR_GROUP_BSSID, pwdinfo->p2p_peer_interface_addr, &attr_contentlen);
+					rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, IEEE80211_P2P_ATTR_GROUP_BSSID, pwdinfo->p2p_peer_interface_addr, &attr_contentlen);
 					/*	Commented by Albert 20120510 */
 					/*	Copy to the pwdinfo->p2p_peer_interface_addr. */
 					/*	So that the WFD UI ( or Sigma ) can get the peer interface address by using the following command. */
@@ -6355,7 +6297,7 @@ static unsigned int on_action_public_p2p(union recv_frame *precv_frame)
 						/*	Re-invoke the persistent group. */
 
 						memset(&group_id, 0x00, sizeof(struct group_id_info));
-						rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, P2P_ATTR_GROUP_ID, (u8 *) &group_id, &attr_contentlen);
+						rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, IEEE80211_P2P_ATTR_GROUP_ID, (u8 *) &group_id, &attr_contentlen);
 						if (attr_contentlen) {
 							if (_rtw_memcmp(group_id.go_device_addr, adapter_mac_addr(padapter), ETH_ALEN)) {
 								/*	The p2p device sending this p2p invitation request wants this Wi-Fi device to be the persistent GO. */
@@ -6366,7 +6308,7 @@ static unsigned int on_action_public_p2p(union recv_frame *precv_frame)
 								/*	The p2p device sending this p2p invitation request wants to be the persistent GO. */
 								if (is_matched_in_profilelist(pwdinfo->p2p_peer_interface_addr, &pwdinfo->profileinfo[0])) {
 									u8 operatingch_info[5] = { 0x00 };
-									if (rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, P2P_ATTR_OPERATING_CH, operatingch_info,
+									if (rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, IEEE80211_P2P_ATTR_OPER_CHANNEL, operatingch_info,
 										&attr_contentlen)) {
 										if (rtw_chset_search_ch(adapter_to_chset(padapter), (u32)operatingch_info[4]) >= 0) {
 											/*	The operating channel is acceptable for this device. */
@@ -6414,7 +6356,7 @@ static unsigned int on_action_public_p2p(union recv_frame *precv_frame)
 						/*	Received the invitation to join a P2P group. */
 
 						memset(&group_id, 0x00, sizeof(struct group_id_info));
-						rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, P2P_ATTR_GROUP_ID, (u8 *) &group_id, &attr_contentlen);
+						rtw_get_p2p_attr_content(merged_p2pie, merged_p2p_ielen, IEEE80211_P2P_ATTR_GROUP_ID, (u8 *) &group_id, &attr_contentlen);
 						if (attr_contentlen) {
 							if (_rtw_memcmp(group_id.go_device_addr, adapter_mac_addr(padapter), ETH_ALEN)) {
 								/*	In this case, the GO can't be myself. */
@@ -6465,7 +6407,7 @@ static unsigned int on_action_public_p2p(union recv_frame *precv_frame)
 			_cancel_timer_ex(&pwdinfo->restore_p2p_state_timer);
 			p2p_ie = rtw_get_p2p_ie(frame_body + _PUBLIC_ACTION_IE_OFFSET_, len - _PUBLIC_ACTION_IE_OFFSET_, NULL, &p2p_ielen);
 			if (p2p_ie) {
-				rtw_get_p2p_attr_content(p2p_ie, p2p_ielen, P2P_ATTR_STATUS, &attr_content, &attr_contentlen);
+				rtw_get_p2p_attr_content(p2p_ie, p2p_ielen, IEEE80211_P2P_ATTR_STATUS, &attr_content, &attr_contentlen);
 
 				if (attr_contentlen == 1) {
 					RTW_INFO("[%s] Status = %d\n", __FUNCTION__, attr_content);
@@ -9072,7 +9014,6 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 
 	/* supported rate & extended supported rate */
 
-#if 1	/* Check if the AP's supported rates are also supported by STA. */
 	get_rate_set(padapter, sta_bssrate, &sta_bssrate_len);
 	/* RTW_INFO("sta_bssrate_len=%d\n", sta_bssrate_len); */
 
@@ -9120,21 +9061,6 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 	bssrate_len = index;
 	RTW_INFO("bssrate_len = %d\n", bssrate_len);
 
-#else	/* Check if the AP's supported rates are also supported by STA. */
-#if 0
-	get_rate_set(padapter, bssrate, &bssrate_len);
-#else
-	for (bssrate_len = 0; bssrate_len < NumRates; bssrate_len++) {
-		if (pmlmeinfo->network.SupportedRates[bssrate_len] == 0)
-			break;
-
-		if (pmlmeinfo->network.SupportedRates[bssrate_len] == 0x2C) /* Avoid the proprietary data rate (22Mbps) of Handlink WSG-4000 AP */
-			break;
-
-		bssrate[bssrate_len] = pmlmeinfo->network.SupportedRates[bssrate_len];
-	}
-#endif
-#endif /* Check if the AP's supported rates are also supported by STA. */
 
 	if ((bssrate_len == 0) && (pmlmeinfo->network.SupportedRates[0] != 0)) {
 		rtw_free_xmitbuf(pxmitpriv, pmgntframe->pxmitbuf);
@@ -9279,7 +9205,7 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 
 			/*	P2P Capability */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_CAPABILITY;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_CAPABILITY;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0002);
@@ -9297,7 +9223,7 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 
 			/*	Extended Listen Timing */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_EX_LISTEN_TIMING;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_EXT_LISTEN_TIMING;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x0004);
@@ -9314,7 +9240,7 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 
 			/*	Device Info */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_DEVICE_INFO;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_DEVICE_INFO;
 
 			/*	Length: */
 			/*	21->P2P Device Address (6bytes) + Config Methods (2bytes) + Primary Device Type (8bytes)  */
@@ -9368,7 +9294,7 @@ void _issue_assocreq(_adapter *padapter, u8 is_reassoc)
 
 			/*	P2P Interface */
 			/*	Type: */
-			p2pie[p2pielen++] = P2P_ATTR_INTERFACE;
+			p2pie[p2pielen++] = IEEE80211_P2P_ATTR_INTERFACE;
 
 			/*	Length: */
 			*(u16 *)(p2pie + p2pielen) = cpu_to_le16(0x000D);
@@ -10734,11 +10660,6 @@ unsigned int send_delba(_adapter *padapter, u8 initiator, u8 *addr)
 	if (psta == NULL)
 		return _SUCCESS;
 
-#if 0
-	RTW_INFO("%s:%s\n", __func__, (initiator == 0) ? "RX_DIR" : "TX_DIR");
-	if (initiator == 1) /* originator */
-		RTW_INFO("tx agg_enable_bitmap(0x%08x)\n", psta->htpriv.agg_enable_bitmap);
-#endif
 
 	for (tid = 0; tid < TID_NUM; tid++)
 		send_delba_sta_tid(padapter, initiator, psta, tid, 0);
@@ -11020,11 +10941,6 @@ u8 collect_bss_info(_adapter *padapter, union recv_frame *precv_frame, WLAN_BSSI
 	}
 
 	/* todo: */
-#if 0
-	if (judge_network_type(bssid->SupportedRates, (len + i)) == WIRELESS_11B)
-		bssid->NetworkTypeInUse = Ndis802_11DS;
-	else
-#endif
 	{
 		bssid->NetworkTypeInUse = Ndis802_11OFDM24;
 	}
@@ -11039,7 +10955,7 @@ u8 collect_bss_info(_adapter *padapter, union recv_frame *precv_frame, WLAN_BSSI
 			u32	attr_contentlen = 0;
 			u8 listen_ch[5] = { 0x00 };
 
-			rtw_get_p2p_attr_content(p2p_ie, p2p_ielen, P2P_ATTR_LISTEN_CH, listen_ch, &attr_contentlen);
+			rtw_get_p2p_attr_content(p2p_ie, p2p_ielen, IEEE80211_P2P_ATTR_LISTEN_CHANNEL, listen_ch, &attr_contentlen);
 			bssid->Configuration.DSConfig = listen_ch[4];
 		} else {
 			/* use current channel */
@@ -11564,11 +11480,7 @@ static void process_80211d(PADAPTER padapter, WLAN_BSSID_EX *bssid)
 					k++;
 				} else if (chplan_sta[i].ChannelNum < chplan_ap.Channel[j]) {
 					chplan_new[k].ChannelNum = chplan_sta[i].ChannelNum;
-#if 0
-					chplan_new[k].ScanType = chplan_sta[i].ScanType;
-#else
 					chplan_new[k].ScanType = SCAN_PASSIVE;
-#endif
 					i++;
 					k++;
 				} else if (chplan_sta[i].ChannelNum > chplan_ap.Channel[j]) {
@@ -11584,11 +11496,7 @@ static void process_80211d(PADAPTER padapter, WLAN_BSSID_EX *bssid)
 			       && (chplan_sta[i].ChannelNum != 0)
 			       && (chplan_sta[i].ChannelNum <= 14)) {
 				chplan_new[k].ChannelNum = chplan_sta[i].ChannelNum;
-#if 0
-				chplan_new[k].ScanType = chplan_sta[i].ScanType;
-#else
 				chplan_new[k].ScanType = SCAN_PASSIVE;
-#endif
 				i++;
 				k++;
 			}
@@ -11633,11 +11541,7 @@ static void process_80211d(PADAPTER padapter, WLAN_BSSID_EX *bssid)
 					k++;
 				} else if (chplan_sta[i].ChannelNum < chplan_ap.Channel[j]) {
 					chplan_new[k].ChannelNum = chplan_sta[i].ChannelNum;
-#if 0
-					chplan_new[k].ScanType = chplan_sta[i].ScanType;
-#else
 					chplan_new[k].ScanType = SCAN_PASSIVE;
-#endif
 					i++;
 					k++;
 				} else if (chplan_sta[i].ChannelNum > chplan_ap.Channel[j]) {
@@ -11651,11 +11555,7 @@ static void process_80211d(PADAPTER padapter, WLAN_BSSID_EX *bssid)
 			/* change AP not support channel to Passive scan */
 			while ((i < MAX_CHANNEL_NUM) && (chplan_sta[i].ChannelNum != 0)) {
 				chplan_new[k].ChannelNum = chplan_sta[i].ChannelNum;
-#if 0
-				chplan_new[k].ScanType = chplan_sta[i].ScanType;
-#else
 				chplan_new[k].ScanType = SCAN_PASSIVE;
-#endif
 				i++;
 				k++;
 			}
@@ -11689,20 +11589,6 @@ static void process_80211d(PADAPTER padapter, WLAN_BSSID_EX *bssid)
 		_RTW_INFO("}\n");
 #endif
 
-#if 0
-		/* recover the right channel index */
-		channel = chplan_sta[pmlmeext->sitesurvey_res.channel_idx].ChannelNum;
-		k = 0;
-		while ((k < MAX_CHANNEL_NUM) && (chplan_new[k].ChannelNum != 0)) {
-			if (chplan_new[k].ChannelNum == channel) {
-				RTW_INFO("%s: change mlme_ext sitesurvey channel index from %d to %d\n",
-					__FUNCTION__, pmlmeext->sitesurvey_res.channel_idx, k);
-				pmlmeext->sitesurvey_res.channel_idx = k;
-				break;
-			}
-			k++;
-		}
-#endif
 
 done_update_chplan_from_ap:
 		if (chplan_sta)
@@ -14040,34 +13926,6 @@ u8 join_cmd_hdl(_adapter *padapter, u8 *pbuf)
 
 	rtw_adjust_chbw(padapter, pmlmeext->cur_channel, &pmlmeext->cur_bwmode, &pmlmeext->cur_ch_offset);
 
-#if 0
-	if (padapter->registrypriv.wifi_spec) {
-		/* for WiFi test, follow WMM test plan spec */
-		acparm = 0x002F431C; /* VO */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_VO, (u8 *)(&acparm));
-		acparm = 0x005E541C; /* VI */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_VI, (u8 *)(&acparm));
-		acparm = 0x0000A525; /* BE */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_BE, (u8 *)(&acparm));
-		acparm = 0x0000A549; /* BK */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_BK, (u8 *)(&acparm));
-
-		/* for WiFi test, mixed mode with intel STA under bg mode throughput issue */
-		if (padapter->mlmepriv.htpriv.ht_option == _FALSE) {
-			acparm = 0x00004320;
-			rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_BE, (u8 *)(&acparm));
-		}
-	} else {
-		acparm = 0x002F3217; /* VO */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_VO, (u8 *)(&acparm));
-		acparm = 0x005E4317; /* VI */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_VI, (u8 *)(&acparm));
-		acparm = 0x00105320; /* BE */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_BE, (u8 *)(&acparm));
-		acparm = 0x0000A444; /* BK */
-		rtw_hal_set_hwreg(padapter, HW_VAR_AC_PARAM_BK, (u8 *)(&acparm));
-	}
-#endif
 
 	/* check channel, bandwidth, offset and switch */
 	if (rtw_chk_start_clnt_join(padapter, &u_ch, &u_bw, &u_offset) == _FAIL) {
@@ -15902,12 +15760,6 @@ u8 chk_bmc_sleepq_hdl(_adapter *padapter, unsigned char *pbuf)
 			if (xmitframe_hiq_filter(pxmitframe) == _TRUE)
 				pxmitframe->attrib.qsel = QSLT_HIGH;/* HIQ */
 
-#if 0
-			_exit_critical_bh(&psta_bmc->sleep_q.lock, &irqL);
-			if (rtw_hal_xmit(padapter, pxmitframe) == _TRUE)
-				rtw_os_xmit_complete(padapter, pxmitframe);
-			_enter_critical_bh(&psta_bmc->sleep_q.lock, &irqL);
-#endif
 			rtw_hal_xmitframe_enqueue(padapter, pxmitframe);
 		}
 
@@ -16592,10 +16444,6 @@ u8 tdls_hdl(_adapter *padapter, unsigned char *pbuf)
 		_cancel_timer_ex(&ptdls_sta->ch_sw_timer);
 		_cancel_timer_ex(&ptdls_sta->stay_on_base_chnl_timer);
 		_cancel_timer_ex(&ptdls_sta->ch_sw_monitor_timer);
-#if 0
-		memset(pHalData->tdls_ch_sw_iqk_info_base_chnl, 0x00, sizeof(pHalData->tdls_ch_sw_iqk_info_base_chnl));
-		memset(pHalData->tdls_ch_sw_iqk_info_off_chnl, 0x00, sizeof(pHalData->tdls_ch_sw_iqk_info_off_chnl));
-#endif
 
 		if (option == TDLS_CH_SW_END_TO_BASE_CHNL)
 			rtw_tdls_cmd(padapter, ptdls_sta->cmn.mac_addr, TDLS_CH_SW_TO_BASE_CHNL);

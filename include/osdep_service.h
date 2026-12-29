@@ -45,12 +45,6 @@
 	#include <osdep_service_linux.h>
 #endif
 
-/* #include <rtw_byteorder.h> */
-
-#ifndef BIT
-	#define BIT(x)	(1 << (x))
-#endif
-
 #define CHECK_BIT(a, b) (!!((a) & (b)))
 
 #define BIT0	0x00000001
@@ -329,17 +323,12 @@ static inline bool rtw_thread_stop(_thread_hdl_ th)
 static inline void rtw_thread_wait_stop(void)
 {
 #ifdef PLATFORM_LINUX
-	#if 0
-	while (!kthread_should_stop())
-		msleep(10);
-	#else
 	set_current_state(TASK_INTERRUPTIBLE);
 	while (!kthread_should_stop()) {
 		schedule();
 		set_current_state(TASK_INTERRUPTIBLE);
 	}
 	__set_current_state(TASK_RUNNING);
-	#endif
 #endif
 }
 
